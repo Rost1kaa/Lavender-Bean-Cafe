@@ -1,0 +1,134 @@
+{
+  "common": {
+    "brand": "Lavender Bean Cafe",
+    "menu": "Menu",
+    "order": "Order",
+    "contact": "Contact",
+    "login": "Login",
+    "register": "Register",
+    "account": "Account",
+    "admin": "Admin",
+    "logout": "Logout",
+    "addToCart": "Add to cart",
+    "checkout": "Checkout",
+    "price": "Price",
+    "availability": "Availability",
+    "available": "Available",
+    "unavailable": "Out of stock",
+    "quantity": "Quantity",
+    "save": "Save",
+    "delete": "Delete",
+    "edit": "Edit",
+    "status": "Status",
+    "actions": "Actions",
+    "loading": "Loading...",
+    "noData": "No data found",
+    "currency": "GEL",
+    "required": "Required",
+    "cancel": "Cancel",
+    "back": "Back"
+  },
+  "nav": {
+    "home": "Home",
+    "menu": "Menu",
+    "contact": "Contact",
+    "account": "Account",
+    "admin": "Admin"
+  },
+  "home": {
+    "heroTitle": "Lavender Bean Cafe - Premium taste, every day",
+    "heroSubtitle": "Craft coffee, seasonal desserts, and a calm atmosphere in the heart of the city.",
+    "ctaMenu": "Menu",
+    "ctaOrder": "Order",
+    "featured": "Featured products",
+    "categories": "Categories",
+    "aboutTitle": "Our story",
+    "aboutText": "Lavender Bean Cafe started with one idea: combine Georgian hospitality with a modern cafe experience.",
+    "hoursTitle": "Opening hours",
+    "hoursValue": "Mon-Sun: 08:00 - 22:00",
+    "addressTitle": "Address",
+    "addressValue": "12 Rustaveli Avenue, Tbilisi",
+    "phoneTitle": "Phone",
+    "phoneValue": "+995 555 12 34 56"
+  },
+  "menuPage": {
+    "title": "Menu",
+    "subtitle": "Discover our coffee, tea, desserts, and seasonal specials.",
+    "all": "All",
+    "empty": "Products are temporarily unavailable"
+  },
+  "product": {
+    "ingredients": "Ingredients",
+    "allergens": "Allergens",
+    "description": "Description",
+    "notFound": "Product not found"
+  },
+  "contactPage": {
+    "title": "Contact us",
+    "subtitle": "Share your feedback or send us a question.",
+    "name": "Name",
+    "email": "Email",
+    "message": "Message",
+    "send": "Send",
+    "success": "Message sent successfully"
+  },
+  "auth": {
+    "loginTitle": "Login",
+    "registerTitle": "Register",
+    "email": "Email",
+    "password": "Password",
+    "fullName": "Full name",
+    "noAccount": "Don't have an account?",
+    "haveAccount": "Already have an account?",
+    "loginSubmit": "Login",
+    "registerSubmit": "Create account",
+    "loginSuccess": "Logged in successfully",
+    "registerSuccess": "Account created"
+  },
+  "account": {
+    "profile": "Profile",
+    "orders": "Orders",
+    "profileTitle": "Manage profile",
+    "phone": "Phone",
+    "deliveryNotes": "Delivery notes",
+    "saveProfile": "Save profile",
+    "ordersTitle": "My orders",
+    "orderDetails": "Order details",
+    "emptyOrders": "You have no orders yet"
+  },
+  "admin": {
+    "dashboard": "Dashboard",
+    "categories": "Categories",
+    "products": "Products",
+    "orders": "Orders",
+    "messages": "Messages",
+    "stats": "Stats",
+    "totalProducts": "Products",
+    "totalCategories": "Categories",
+    "totalOrders": "Orders",
+    "revenue": "Revenue",
+    "newCategory": "New category",
+    "newProduct": "New product",
+    "updateStatus": "Update status",
+    "markRead": "Read"
+  },
+  "cart": {
+    "title": "Cart",
+    "empty": "Your cart is empty",
+    "subtotal": "Subtotal",
+    "goCheckout": "Go to checkout",
+    "added": "Item added to cart"
+  },
+  "orderStatus": {
+    "pending": "Pending",
+    "paid": "Paid",
+    "preparing": "Preparing",
+    "delivered": "Delivered",
+    "cancelled": "Cancelled"
+  },
+  "footer": {
+    "follow": "Follow us",
+    "rights": "All rights reserved"
+  }
+}
+

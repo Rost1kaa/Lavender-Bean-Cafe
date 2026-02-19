@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  admin
+  user
+
+  @@map("role")
+}
+
+enum Currency {
+  GEL
+
+  @@map("currency")
+}
+
+enum OrderStatus {
+  pending
+  paid
+  preparing
+  delivered
+  cancelled
+
+  @@map("order_status")
+}
+
+model Profile {
+  id            String   @id @db.Uuid
+  email         String   @unique
+  fullName      String
+  role          Role     @default(user)
+  phone         String?
+  deliveryNotes String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  orders Order[]
+
+  @@map("profiles")
+}
+
+model Category {
+  id        String    @id @default(uuid()) @db.Uuid
+  name_ka   String
+  name_en   String
+  slug      String    @unique
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+  products  Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id             String     @id @default(uuid()) @db.Uuid
+  title_ka       String
+  title_en       String
+  description_ka String
+  description_en String
+  allergens_ka   String?
+  allergens_en   String?
+  ingredients_ka String?
+  ingredients_en String?
+  price          Decimal    @db.Decimal(10, 2)
+  currency       Currency   @default(GEL)
+  categoryId     String     @db.Uuid
+  slug           String     @unique
+  imageUrls      String[]
+  isAvailable    Boolean    @default(true)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  category   Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  orderItems OrderItem[]
+
+  @@index([categoryId])
+  @@map("products")
+}
+
+model Order {
+  id              String      @id @default(uuid()) @db.Uuid
+  userId          String      @db.Uuid
+  status          OrderStatus @default(pending)
+  totalAmount     Decimal     @db.Decimal(10, 2)
+  currency        Currency    @default(GEL)
+  stripeSessionId String?     @unique
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  user  Profile     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items OrderItem[]
+
+  @@index([userId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id               String   @id @default(uuid()) @db.Uuid
+  orderId          String   @db.Uuid
+  productId        String   @db.Uuid
+  titleSnapshot_ka String
+  titleSnapshot_en String
+  priceSnapshot    Decimal  @db.Decimal(10, 2)
+  quantity         Int
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+model Message {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  email     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("messages")
+}

@@ -1,0 +1,133 @@
+{
+  "common": {
+    "brand": "Lavender Bean Cafe",
+    "menu": "მენიუ",
+    "order": "შეკვეთა",
+    "contact": "კონტაქტი",
+    "login": "შესვლა",
+    "register": "რეგისტრაცია",
+    "account": "ანგარიში",
+    "admin": "ადმინი",
+    "logout": "გასვლა",
+    "addToCart": "კალათაში დამატება",
+    "checkout": "გადახდა",
+    "price": "ფასი",
+    "availability": "ხელმისაწვდომობა",
+    "available": "ხელმისაწვდომია",
+    "unavailable": "ამოწურულია",
+    "quantity": "რაოდენობა",
+    "save": "შენახვა",
+    "delete": "წაშლა",
+    "edit": "რედაქტირება",
+    "status": "სტატუსი",
+    "actions": "ქმედებები",
+    "loading": "იტვირთება...",
+    "noData": "მონაცემები ვერ მოიძებნა",
+    "currency": "GEL",
+    "required": "სავალდებულოა",
+    "cancel": "გაუქმება",
+    "back": "უკან"
+  },
+  "nav": {
+    "home": "მთავარი",
+    "menu": "მენიუ",
+    "contact": "კონტაქტი",
+    "account": "ანგარიში",
+    "admin": "ადმინი"
+  },
+  "home": {
+    "heroTitle": "Lavender Bean Cafe - პრემიუმ გემო ყოველდღე",
+    "heroSubtitle": "ხელნაკეთი ყავა, სეზონური დესერტები და მშვიდი ატმოსფერო ქალაქის გულში.",
+    "ctaMenu": "მენიუ",
+    "ctaOrder": "შეკვეთა",
+    "featured": "გამორჩეული პროდუქტები",
+    "categories": "კატეგორიები",
+    "aboutTitle": "ჩვენი ისტორია",
+    "aboutText": "Lavender Bean Cafe დაიწყო ერთი იდეით: ქართული სტუმართმოყვარეობა და თანამედროვე კაფის გამოცდილება ერთ სივრცეში.",
+    "hoursTitle": "სამუშაო საათები",
+    "hoursValue": "ორშ-კვირა: 08:00 - 22:00",
+    "addressTitle": "მისამართი",
+    "addressValue": "რუსთაველის გამზირი 12, თბილისი",
+    "phoneTitle": "ტელეფონი",
+    "phoneValue": "+995 555 12 34 56"
+  },
+  "menuPage": {
+    "title": "მენიუ",
+    "subtitle": "აღმოაჩინე ჩვენი ყავა, ჩაი, დესერტები და სეზონური შეთავაზებები.",
+    "all": "ყველა",
+    "empty": "პროდუქტები დროებით არ არის ხელმისაწვდომი"
+  },
+  "product": {
+    "ingredients": "ინგრედიენტები",
+    "allergens": "ალერგენები",
+    "description": "აღწერა",
+    "notFound": "პროდუქტი ვერ მოიძებნა"
+  },
+  "contactPage": {
+    "title": "დაგვიკავშირდი",
+    "subtitle": "გვითხარი შენი აზრი ან დაგვიტოვე შეკითხვა.",
+    "name": "სახელი",
+    "email": "ელფოსტა",
+    "message": "შეტყობინება",
+    "send": "გაგზავნა",
+    "success": "შეტყობინება წარმატებით გაიგზავნა"
+  },
+  "auth": {
+    "loginTitle": "შესვლა",
+    "registerTitle": "რეგისტრაცია",
+    "email": "ელფოსტა",
+    "password": "პაროლი",
+    "fullName": "სრული სახელი",
+    "noAccount": "არ გაქვს ანგარიში?",
+    "haveAccount": "უკვე გაქვს ანგარიში?",
+    "loginSubmit": "შესვლა",
+    "registerSubmit": "ანგარიშის შექმნა",
+    "loginSuccess": "წარმატებით შეხვედით",
+    "registerSuccess": "ანგარიში შექმნილია"
+  },
+  "account": {
+    "profile": "პროფილი",
+    "orders": "შეკვეთები",
+    "profileTitle": "პროფილის მართვა",
+    "phone": "ტელეფონი",
+    "deliveryNotes": "მიწოდების შენიშვნა",
+    "saveProfile": "პროფილის შენახვა",
+    "ordersTitle": "ჩემი შეკვეთები",
+    "orderDetails": "შეკვეთის დეტალები",
+    "emptyOrders": "შეკვეთები ჯერ არ გაქვს"
+  },
+  "admin": {
+    "dashboard": "დაშბორდი",
+    "categories": "კატეგორიები",
+    "products": "პროდუქტები",
+    "orders": "შეკვეთები",
+    "messages": "შეტყობინებები",
+    "stats": "სტატისტიკა",
+    "totalProducts": "პროდუქტები",
+    "totalCategories": "კატეგორიები",
+    "totalOrders": "შეკვეთები",
+    "revenue": "შემოსავალი",
+    "newCategory": "ახალი კატეგორია",
+    "newProduct": "ახალი პროდუქტი",
+    "updateStatus": "სტატუსის განახლება",
+    "markRead": "წაკითხული"
+  },
+  "cart": {
+    "title": "კალათა",
+    "empty": "კალათა ცარიელია",
+    "subtotal": "ჯამი",
+    "goCheckout": "გადახდაზე გადასვლა",
+    "added": "პროდუქტი კალათაში დაემატა"
+  },
+  "orderStatus": {
+    "pending": "მოლოდინში",
+    "paid": "გადახდილი",
+    "preparing": "მზადდება",
+    "delivered": "მიტანილია",
+    "cancelled": "გაუქმებულია"
+  },
+  "footer": {
+    "follow": "გამოგვყევი",
+    "rights": "ყველა უფლება დაცულია"
+  }
+}

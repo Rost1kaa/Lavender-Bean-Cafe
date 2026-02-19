@@ -1,36 +1,220 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lavender Bean Cafe
 
-## Getting Started
+Production-ready cafe e-commerce app with Next.js App Router, TypeScript, Tailwind, Prisma, Supabase Auth/Postgres, Stripe Checkout, Cloudinary signed uploads, next-intl, and role-protected admin/customer panels.
 
-First, run the development server:
+## Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- Next.js 16 App Router (14+ compatible requirement met)
+- TypeScript
+- Tailwind CSS
+- shadcn/ui-style components (`components/ui/*`)
+- Prisma ORM
+- Supabase Postgres + Supabase Auth
+- Cloudinary (signed direct uploads)
+- Stripe Checkout + webhook verification
+- next-intl (`ka` default, `en` secondary)
+- Zod validation on all write endpoints
+
+## Key Routes
+
+Public:
+- `/` home
+- `/menu`
+- `/menu/[slug]`
+- `/contact`
+
+Auth:
+- `/auth/login`
+- `/auth/register`
+
+Customer:
+- `/account/profile`
+- `/account/orders`
+- `/account/orders/[id]`
+- `/checkout`
+
+Admin:
+- `/admin/dashboard`
+- `/admin/categories`
+- `/admin/products`
+- `/admin/orders`
+- `/admin/messages`
+
+API:
+- `/api/messages`
+- `/api/account/profile`
+- `/api/checkout/session`
+- `/api/stripe/webhook`
+- `/api/cloudinary/signature`
+- `/api/admin/*`
+
+## Project Structure
+
+```text
+app/
+  [locale]/
+    (public)/
+      page.tsx
+      menu/page.tsx
+      menu/[slug]/page.tsx
+      contact/page.tsx
+    auth/login/page.tsx
+    auth/register/page.tsx
+    account/profile/page.tsx
+    account/orders/page.tsx
+    account/orders/[id]/page.tsx
+    admin/dashboard/page.tsx
+    admin/categories/page.tsx
+    admin/products/page.tsx
+    admin/orders/page.tsx
+    admin/messages/page.tsx
+    checkout/page.tsx
+    checkout/success/page.tsx
+    checkout/cancel/page.tsx
+  api/
+    messages/route.ts
+    account/profile/route.ts
+    checkout/session/route.ts
+    stripe/webhook/route.ts
+    cloudinary/signature/route.ts
+    admin/... (categories/products/orders/messages)
+components/
+  ui/
+  layout/
+  cart/
+  menu/
+  forms/
+  account/
+  admin/
+i18n/
+  routing.ts
+  navigation.ts
+  request.ts
+messages/
+  ka.json
+  en.json
+lib/
+  prisma.ts
+  auth.ts
+  api-auth.ts
+  validations/*
+prisma/
+  schema.prisma
+  migrations/20260218143000_init/migration.sql
+scripts/
+  seed.ts
+supabase/
+  schema.sql
+middleware.ts
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Environment Variables
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Copy `.env.example` to `.env` and set:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `DATABASE_URL`
+- `DIRECT_URL`
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOK_SECRET`
+- `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
+- `CLOUDINARY_CLOUD_NAME`
+- `CLOUDINARY_API_KEY`
+- `CLOUDINARY_API_SECRET`
+- `NEXT_PUBLIC_SITE_URL`
+- `FORMSPREE_ENDPOINT` (optional; for contact email forwarding)
 
-## Learn More
+## Local Run
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm install
+npm run prisma:generate
+npm run prisma:migrate
+npm run seed
+npm run dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Open `http://localhost:3000`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Prisma + Supabase Setup
 
-## Deploy on Vercel
+1. Create Supabase project.
+2. Put connection URLs in `.env` (`DATABASE_URL`, `DIRECT_URL`).
+3. Run Prisma migrations:
+   - `npm run prisma:generate`
+   - `npm run prisma:migrate`
+4. In Supabase SQL editor run `supabase/schema.sql` to apply RLS policies + auth trigger.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Stripe Webhook (Local)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+stripe listen --forward-to localhost:3000/api/stripe/webhook
+```
+
+Use produced signing secret for `STRIPE_WEBHOOK_SECRET`.
+
+## Admin Access
+
+User role is stored in `profiles.role` (`admin` | `user`).
+
+To promote a user:
+
+```sql
+update public.profiles set role = 'admin' where email = 'admin@example.com';
+```
+
+## Deployment (Vercel)
+
+1. Push repository.
+2. Import project in Vercel.
+3. Add all env vars from `.env.example` in Vercel Project Settings.
+4. Configure Stripe webhook endpoint to:
+   - `https://<your-domain>/api/stripe/webhook`
+5. Set `NEXT_PUBLIC_SITE_URL` to production domain.
+6. Deploy.
+7. Promote the first admin user in Supabase SQL editor:
+
+```sql
+update public.profiles
+set role = 'admin'
+where email = 'admin@example.com';
+```
+
+## Production Checklist
+
+1. Apply DB schema and policies in Supabase:
+   - Run Prisma migrations (`npm run prisma:migrate`)
+   - Run `supabase/schema.sql` in Supabase SQL Editor (RLS + trigger)
+2. Seed starter data (optional):
+   - `npm run seed`
+3. Set Vercel environment variables for Production and Preview.
+4. Set Stripe webhook endpoint in Stripe Dashboard:
+   - `https://<your-domain>/api/stripe/webhook`
+5. Set Cloudinary credentials in Vercel env.
+6. Deploy and smoke test:
+   - `/menu`, `/contact`, `/auth/register`, `/checkout`, `/admin/dashboard`
+7. Promote admin user in `public.profiles` after first sign-up.
+
+## Contact + Formspree Setup
+
+The contact form always saves to your database via `/api/messages`.  
+If `FORMSPREE_ENDPOINT` is set, the same message is also forwarded to Formspree.
+
+1. Create a form in Formspree.
+2. Copy the endpoint (example: `https://formspree.io/f/xxxxabcd`).
+3. Add it to `.env` and Vercel env:
+
+```env
+FORMSPREE_ENDPOINT="https://formspree.io/f/<your-form-id>"
+```
+
+4. Redeploy (or restart local dev server).
+
+## Security
+
+- `/admin` and `/account` protected in `middleware.ts` (session + role checks server-side).
+- Supabase RLS policies enforce data access boundaries.
+- All write endpoints use Zod validation.
+- Stripe webhook signature is verified before order status updates.
+- Cloudinary uploads use server-generated signatures only.
