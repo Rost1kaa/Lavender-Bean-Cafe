@@ -210,6 +210,29 @@ export function ProductManager({categories, products}: ProductManagerProps) {
     }
   }
 
+  async function readCloudinaryUploadError(response: Response) {
+    try {
+      const payload = (await response.json()) as {
+        error?: {message?: string} | string;
+        message?: string;
+      };
+
+      if (typeof payload.error === "string") {
+        return payload.error;
+      }
+      if (payload.error && typeof payload.error === "object" && payload.error.message) {
+        return payload.error.message;
+      }
+      if (typeof payload.message === "string") {
+        return payload.message;
+      }
+    } catch {
+      return `${copy.genericError} (HTTP ${response.status})`;
+    }
+
+    return `${copy.genericError} (HTTP ${response.status})`;
+  }
+
   async function uploadFiles(files: FileList | null) {
     if (!files || files.length === 0) {
       return;
@@ -254,7 +277,7 @@ export function ProductManager({categories, products}: ProductManagerProps) {
         );
 
         if (!uploadRes.ok) {
-          toast.error(copy.genericError);
+          toast.error(await readCloudinaryUploadError(uploadRes));
           return;
         }
 

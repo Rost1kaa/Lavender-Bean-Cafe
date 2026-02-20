@@ -82,6 +82,29 @@ async function readApiErrorMessage(response: Response) {
   return null;
 }
 
+async function readCloudinaryUploadError(response: Response, fallback: string) {
+  try {
+    const payload = (await response.json()) as {
+      error?: {message?: string} | string;
+      message?: string;
+    };
+
+    if (typeof payload.error === "string") {
+      return payload.error;
+    }
+    if (payload.error && typeof payload.error === "object" && payload.error.message) {
+      return payload.error.message;
+    }
+    if (typeof payload.message === "string") {
+      return payload.message;
+    }
+  } catch {
+    // Ignore parse errors and fallback to generic message.
+  }
+
+  return `${fallback} (HTTP ${response.status})`;
+}
+
 export function ProfileForm({
   initial,
   locale,
@@ -146,7 +169,8 @@ export function ProfileForm({
       );
 
       if (!uploadResponse.ok) {
-        toast.error(copy.uploadFailed);
+        const uploadError = await readCloudinaryUploadError(uploadResponse, copy.uploadFailed);
+        toast.error(uploadError);
         return;
       }
 
