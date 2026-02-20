@@ -2,16 +2,10 @@ import {z} from "zod";
 import {apiError, apiSuccess} from "@/lib/api/response";
 import {getAuthCopy, resolveAuthLocale} from "@/lib/auth/copy";
 import {env} from "@/lib/env";
+import {buildAuthRateLimitKeys, consumeRateLimitAttempt, getRequestIp} from "@/lib/rateLimitDb";
 import {writeAuthAuditLog} from "@/lib/security/auth-audit";
-import {
-  checkAuthBackoff,
-  checkAuthRateLimit,
-  clearAuthFailures,
-  createAuthIdentifier,
-  registerAuthFailure,
-} from "@/lib/security/auth-rate-limit";
-import {verifyRecaptchaToken} from "@/lib/security/recaptcha";
-import {getClientIp, normalizeEmail} from "@/lib/security/request";
+import {verifyRecaptchaToken} from "@/lib/recaptcha";
+import {normalizeEmail} from "@/lib/security/request";
 import {createSupabaseServerClient} from "@/lib/supabase/server";
 
 const resetPasswordSchema = z.object({
@@ -44,18 +38,15 @@ export async function POST(request: Request) {
     return apiError(400, "VALIDATION_ERROR", t.invalidRequestBody, parsed.error.flatten());
   }
 
-  const ip = getClientIp(request);
+  const ip = getRequestIp(request);
   const normalizedEmail = normalizeEmail(parsed.data.email);
-  const identifier = createAuthIdentifier({
-    scope: "resetPassword",
+  const keys = buildAuthRateLimitKeys({
+    scope: "reset-password",
     ip,
     email: normalizedEmail,
   });
 
-  const rateLimit = await checkAuthRateLimit({
-    scope: "resetPassword",
-    identifier,
-  });
+  const rateLimit = await consumeRateLimitAttempt({keys});
 
   if (!rateLimit.allowed) {
     await writeAuthAuditLog({
@@ -73,37 +64,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const backoff = await checkAuthBackoff({
-    scope: "resetPassword",
-    identifier,
-  });
-
-  if (backoff.blocked) {
-    await writeAuthAuditLog({
-      eventType: "reset_password_backoff_blocked",
-      ip,
-      email: normalizedEmail,
-    });
-
-    return apiError(
-      429,
-      "RATE_LIMITED",
-      t.tooManyAttempts,
-      undefined,
-      {"Retry-After": String(backoff.retryAfterSeconds)},
-    );
-  }
-
   const isCaptchaValid = await verifyRecaptchaToken({
     token: parsed.data.captchaToken,
     remoteIp: ip,
   });
 
   if (!isCaptchaValid) {
-    await registerAuthFailure({
-      scope: "resetPassword",
-      identifier,
-    });
     await writeAuthAuditLog({
       eventType: "captcha_failed",
       ip,
@@ -124,10 +90,6 @@ export async function POST(request: Request) {
     });
 
     if (error) {
-      await registerAuthFailure({
-        scope: "resetPassword",
-        identifier,
-      });
       await writeAuthAuditLog({
         eventType: "reset_password_failed",
         ip,
@@ -137,10 +99,6 @@ export async function POST(request: Request) {
       return apiError(500, "INTERNAL_ERROR", t.resetPasswordRequestError);
     }
 
-    await clearAuthFailures({
-      scope: "resetPassword",
-      identifier,
-    });
     await writeAuthAuditLog({
       eventType: "reset_password_requested",
       ip,
@@ -151,10 +109,6 @@ export async function POST(request: Request) {
       message: t.resetPasswordRequestSuccess,
     });
   } catch {
-    await registerAuthFailure({
-      scope: "resetPassword",
-      identifier,
-    });
     await writeAuthAuditLog({
       eventType: "reset_password_failed",
       ip,

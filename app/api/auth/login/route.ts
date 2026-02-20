@@ -2,16 +2,10 @@
 import {apiError, apiSuccess} from "@/lib/api/response";
 import {ensureProfileForUser} from "@/lib/auth";
 import {getAuthCopy, resolveAuthLocale} from "@/lib/auth/copy";
+import {buildAuthRateLimitKeys, consumeRateLimitAttempt, getRequestIp} from "@/lib/rateLimitDb";
 import {writeAuthAuditLog} from "@/lib/security/auth-audit";
-import {
-  checkAuthBackoff,
-  checkAuthRateLimit,
-  clearAuthFailures,
-  createAuthIdentifier,
-  registerAuthFailure,
-} from "@/lib/security/auth-rate-limit";
-import {verifyRecaptchaToken} from "@/lib/security/recaptcha";
-import {getClientIp, normalizeEmail} from "@/lib/security/request";
+import {verifyRecaptchaToken} from "@/lib/recaptcha";
+import {normalizeEmail} from "@/lib/security/request";
 import {createSupabaseServerClient} from "@/lib/supabase/server";
 
 const loginSchema = z.object({
@@ -39,18 +33,15 @@ export async function POST(request: Request) {
     return apiError(400, "VALIDATION_ERROR", t.invalidRequestBody, parsed.error.flatten());
   }
 
-  const ip = getClientIp(request);
+  const ip = getRequestIp(request);
   const normalizedEmail = normalizeEmail(parsed.data.email);
-  const identifier = createAuthIdentifier({
+  const keys = buildAuthRateLimitKeys({
     scope: "login",
     ip,
     email: normalizedEmail,
   });
 
-  const rateLimit = await checkAuthRateLimit({
-    scope: "login",
-    identifier,
-  });
+  const rateLimit = await consumeRateLimitAttempt({keys});
 
   if (!rateLimit.allowed) {
     await writeAuthAuditLog({
@@ -68,37 +59,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const backoff = await checkAuthBackoff({
-    scope: "login",
-    identifier,
-  });
-
-  if (backoff.blocked) {
-    await writeAuthAuditLog({
-      eventType: "login_backoff_blocked",
-      ip,
-      email: normalizedEmail,
-    });
-
-    return apiError(
-      429,
-      "RATE_LIMITED",
-      t.tooManyAttempts,
-      undefined,
-      {"Retry-After": String(backoff.retryAfterSeconds)},
-    );
-  }
-
   const isCaptchaValid = await verifyRecaptchaToken({
     token: parsed.data.captchaToken,
     remoteIp: ip,
   });
 
   if (!isCaptchaValid) {
-    await registerAuthFailure({
-      scope: "login",
-      identifier,
-    });
     await writeAuthAuditLog({
       eventType: "captcha_failed",
       ip,
@@ -116,10 +82,6 @@ export async function POST(request: Request) {
     });
 
     if (error || !data.user) {
-      await registerAuthFailure({
-        scope: "login",
-        identifier,
-      });
       await writeAuthAuditLog({
         eventType: "login_failed",
         ip,
@@ -129,10 +91,6 @@ export async function POST(request: Request) {
       return apiError(401, "UNAUTHORIZED", t.loginInvalidCredentials);
     }
 
-    await clearAuthFailures({
-      scope: "login",
-      identifier,
-    });
     await ensureProfileForUser(data.user);
     await writeAuthAuditLog({
       eventType: "login_success",
@@ -142,10 +100,6 @@ export async function POST(request: Request) {
 
     return apiSuccess({userId: data.user.id});
   } catch {
-    await registerAuthFailure({
-      scope: "login",
-      identifier,
-    });
     await writeAuthAuditLog({
       eventType: "login_failed",
       ip,

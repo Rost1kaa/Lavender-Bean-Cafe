@@ -4,16 +4,10 @@ import {ensureProfileForUser} from "@/lib/auth";
 import {getAuthCopy, resolveAuthLocale} from "@/lib/auth/copy";
 import {evaluatePasswordRules, isPasswordValid} from "@/lib/auth/password-strength";
 import {env} from "@/lib/env";
+import {buildAuthRateLimitKeys, consumeRateLimitAttempt, getRequestIp} from "@/lib/rateLimitDb";
 import {writeAuthAuditLog} from "@/lib/security/auth-audit";
-import {
-  checkAuthBackoff,
-  checkAuthRateLimit,
-  clearAuthFailures,
-  createAuthIdentifier,
-  registerAuthFailure,
-} from "@/lib/security/auth-rate-limit";
-import {verifyRecaptchaToken} from "@/lib/security/recaptcha";
-import {getClientIp, normalizeEmail} from "@/lib/security/request";
+import {verifyRecaptchaToken} from "@/lib/recaptcha";
+import {normalizeEmail} from "@/lib/security/request";
 import {createSupabaseServerClient} from "@/lib/supabase/server";
 
 const registerSchema = z.object({
@@ -46,17 +40,15 @@ export async function POST(request: Request) {
     return apiError(400, "VALIDATION_ERROR", t.invalidRequestBody, parsed.error.flatten());
   }
 
-  const ip = getClientIp(request);
+  const ip = getRequestIp(request);
   const normalizedEmail = normalizeEmail(parsed.data.email);
-  const identifier = createAuthIdentifier({
+  const keys = buildAuthRateLimitKeys({
     scope: "register",
     ip,
+    email: normalizedEmail,
   });
 
-  const rateLimit = await checkAuthRateLimit({
-    scope: "register",
-    identifier,
-  });
+  const rateLimit = await consumeRateLimitAttempt({keys});
 
   if (!rateLimit.allowed) {
     await writeAuthAuditLog({
@@ -74,33 +66,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const backoff = await checkAuthBackoff({
-    scope: "register",
-    identifier,
-  });
-
-  if (backoff.blocked) {
-    await writeAuthAuditLog({
-      eventType: "register_backoff_blocked",
-      ip,
-      email: normalizedEmail,
-    });
-
-    return apiError(
-      429,
-      "RATE_LIMITED",
-      t.tooManyAttempts,
-      undefined,
-      {"Retry-After": String(backoff.retryAfterSeconds)},
-    );
-  }
-
   const passwordRules = evaluatePasswordRules(parsed.data.password);
   if (!isPasswordValid(passwordRules)) {
-    await registerAuthFailure({
-      scope: "register",
-      identifier,
-    });
     await writeAuthAuditLog({
       eventType: "register_failed",
       ip,
@@ -118,10 +85,6 @@ export async function POST(request: Request) {
   });
 
   if (!isCaptchaValid) {
-    await registerAuthFailure({
-      scope: "register",
-      identifier,
-    });
     await writeAuthAuditLog({
       eventType: "captcha_failed",
       ip,
@@ -149,10 +112,6 @@ export async function POST(request: Request) {
     });
 
     if (error) {
-      await registerAuthFailure({
-        scope: "register",
-        identifier,
-      });
       await writeAuthAuditLog({
         eventType: "register_failed",
         ip,
@@ -162,10 +121,6 @@ export async function POST(request: Request) {
       return apiError(400, "AUTH_FAILED", t.registerUnexpectedError);
     }
 
-    await clearAuthFailures({
-      scope: "register",
-      identifier,
-    });
     await writeAuthAuditLog({
       eventType: "register_success",
       ip,
@@ -185,10 +140,6 @@ export async function POST(request: Request) {
       message: t.registerEmailConfirmationSent,
     });
   } catch {
-    await registerAuthFailure({
-      scope: "register",
-      identifier,
-    });
     await writeAuthAuditLog({
       eventType: "register_failed",
       ip,

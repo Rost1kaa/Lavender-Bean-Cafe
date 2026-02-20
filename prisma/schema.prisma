@@ -140,3 +140,15 @@ model AuthAuditLog {
   @@index([eventType], map: "idx_auth_audit_logs_event_type")
   @@map("auth_audit_logs")
 }
+
+model AuthRateLimit {
+  id             String   @id @default(uuid()) @db.Uuid
+  limitKey       String   @unique @map("key")
+  count          Int      @default(0)
+  firstAttemptAt DateTime @default(now()) @map("first_attempt_at")
+  blockedUntil   DateTime? @map("blocked_until")
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@index([limitKey, blockedUntil], map: "idx_auth_rate_limits_key_blocked_until")
+  @@map("auth_rate_limits")
+}

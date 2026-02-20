@@ -1,0 +1,196 @@
+import {Prisma} from "@prisma/client";
+import {prisma} from "@/lib/prisma";
+import {normalizeEmail} from "@/lib/security/request";
+
+export type AuthRateLimitScope = "login" | "register" | "reset-password";
+
+type RateLimitPolicy = {
+  maxAttempts: number;
+  windowMs: number;
+  blockDurationMs: number;
+};
+
+type ConsumeRateLimitInput = {
+  keys: string[];
+  policy?: RateLimitPolicy;
+};
+
+export type RateLimitDecision = {
+  allowed: boolean;
+  retryAfterSeconds: number;
+};
+
+const DEFAULT_RATE_LIMIT_POLICY: RateLimitPolicy = {
+  maxAttempts: 5,
+  windowMs: 10 * 60 * 1000,
+  blockDurationMs: 15 * 60 * 1000,
+};
+
+function secondsUntil(date: Date, now: Date) {
+  return Math.max(1, Math.ceil((date.getTime() - now.getTime()) / 1000));
+}
+
+function uniqueKeys(keys: string[]) {
+  return [...new Set(keys.filter((key) => key.trim().length > 0))];
+}
+
+function normalizeIp(rawIp: string) {
+  const value = rawIp.trim();
+  return value.length > 0 ? value : "unknown";
+}
+
+function getForwardedIp(headerValue: string | null) {
+  if (!headerValue) {
+    return null;
+  }
+
+  const first = headerValue.split(",")[0]?.trim();
+  return first && first.length > 0 ? first : null;
+}
+
+export function getRequestIp(request: Request) {
+  const forwarded = getForwardedIp(request.headers.get("x-forwarded-for"));
+  if (forwarded) {
+    return normalizeIp(forwarded);
+  }
+
+  const realIp = request.headers.get("x-real-ip");
+  if (realIp) {
+    return normalizeIp(realIp);
+  }
+
+  return "unknown";
+}
+
+export function buildAuthRateLimitKeys({
+  scope,
+  ip,
+  email,
+}: {
+  scope: AuthRateLimitScope;
+  ip: string;
+  email: string;
+}) {
+  const normalizedIp = normalizeIp(ip);
+  const normalized = normalizeEmail(email);
+
+  return [
+    `${scope}:ip:${normalizedIp}`,
+    `${scope}:email:${normalized || "unknown"}`,
+  ];
+}
+
+async function consumeKeyAttempt(
+  tx: Omit<Prisma.TransactionClient, "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends">,
+  key: string,
+  now: Date,
+  policy: RateLimitPolicy,
+) {
+  const existing = await tx.authRateLimit.findUnique({
+    where: {limitKey: key},
+  });
+
+  if (!existing) {
+    await tx.authRateLimit.create({
+      data: {
+        limitKey: key,
+        count: 1,
+        firstAttemptAt: now,
+        blockedUntil: null,
+      },
+    });
+
+    return {blocked: false, retryAfterSeconds: 0};
+  }
+
+  if (existing.blockedUntil && existing.blockedUntil > now) {
+    return {
+      blocked: true,
+      retryAfterSeconds: secondsUntil(existing.blockedUntil, now),
+    };
+  }
+
+  const windowExpired =
+    now.getTime() - existing.firstAttemptAt.getTime() > policy.windowMs;
+
+  if (windowExpired) {
+    await tx.authRateLimit.update({
+      where: {limitKey: key},
+      data: {
+        count: 1,
+        firstAttemptAt: now,
+        blockedUntil: null,
+      },
+    });
+
+    return {blocked: false, retryAfterSeconds: 0};
+  }
+
+  const nextCount = existing.count + 1;
+  if (nextCount > policy.maxAttempts) {
+    const blockedUntil = new Date(now.getTime() + policy.blockDurationMs);
+
+    await tx.authRateLimit.update({
+      where: {limitKey: key},
+      data: {
+        count: nextCount,
+        blockedUntil,
+      },
+    });
+
+    return {
+      blocked: true,
+      retryAfterSeconds: secondsUntil(blockedUntil, now),
+    };
+  }
+
+  await tx.authRateLimit.update({
+    where: {limitKey: key},
+    data: {
+      count: nextCount,
+      blockedUntil: null,
+    },
+  });
+
+  return {blocked: false, retryAfterSeconds: 0};
+}
+
+export async function consumeRateLimitAttempt({
+  keys,
+  policy = DEFAULT_RATE_LIMIT_POLICY,
+}: ConsumeRateLimitInput): Promise<RateLimitDecision> {
+  const normalizedKeys = uniqueKeys(keys);
+  if (normalizedKeys.length === 0) {
+    return {allowed: true, retryAfterSeconds: 0};
+  }
+
+  return prisma.$transaction(
+    async (tx) => {
+      const now = new Date();
+      let retryAfterSeconds = 0;
+
+      for (const key of normalizedKeys) {
+        const decision = await consumeKeyAttempt(tx, key, now, policy);
+        if (decision.blocked) {
+          retryAfterSeconds = Math.max(retryAfterSeconds, decision.retryAfterSeconds);
+        }
+      }
+
+      if (retryAfterSeconds > 0) {
+        return {
+          allowed: false,
+          retryAfterSeconds,
+        };
+      }
+
+      return {
+        allowed: true,
+        retryAfterSeconds: 0,
+      };
+    },
+    {
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    },
+  );
+}
+

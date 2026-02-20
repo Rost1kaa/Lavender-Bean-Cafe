@@ -76,10 +76,21 @@ create table if not exists public.messages (
   "createdAt" timestamptz not null default now()
 );
 
+create table if not exists public.auth_rate_limits (
+  id uuid primary key default gen_random_uuid(),
+  key text not null unique,
+  count integer not null default 0,
+  first_attempt_at timestamptz not null default now(),
+  blocked_until timestamptz,
+  updated_at timestamptz not null default now()
+);
+
 create index if not exists idx_products_category on public.products("categoryId");
 create index if not exists idx_orders_user on public.orders("userId");
 create index if not exists idx_order_items_order on public.order_items("orderId");
 create index if not exists idx_order_items_product on public.order_items("productId");
+create index if not exists idx_auth_rate_limits_key_blocked_until
+  on public.auth_rate_limits(key, blocked_until);
 
 create or replace function public.set_updated_at()
 returns trigger

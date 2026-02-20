@@ -7,7 +7,7 @@ export function resolveAuthLocale(locale: unknown): AuthLocale {
 const copy = {
   ka: {
     captchaRequired: "გთხოვთ დაადასტუროთ, რომ არ ხართ რობოტი.",
-    tooManyAttempts: "ძალიან ბევრი მცდელობაა. სცადეთ მოგვიანებით.",
+    tooManyAttempts: "ცდები ძალიან ხშირად. სცადე მოგვიანებით.",
     oauthCallbackFailed: "Google ავტორიზაცია ვერ შესრულდა. სცადეთ ხელახლა.",
     invalidJsonBody: "მოთხოვნის ფორმატი არასწორია.",
     invalidRequestBody: "მოთხოვნის მონაცემები არასწორია.",
@@ -33,7 +33,7 @@ const copy = {
   },
   en: {
     captchaRequired: "Please confirm that you are not a robot.",
-    tooManyAttempts: "Too many attempts. Please try again later.",
+    tooManyAttempts: "Too many attempts. Try again later.",
     oauthCallbackFailed: "Google authentication failed. Please try again.",
     invalidJsonBody: "Request body format is invalid.",
     invalidRequestBody: "Request payload is invalid.",
