@@ -1,4 +1,4 @@
-import {getTranslations} from "next-intl/server";
+﻿import {getTranslations} from "next-intl/server";
 import {Link} from "@/i18n/navigation";
 import {GoogleAuthButton} from "@/components/auth/GoogleAuthButton";
 import {RegisterForm} from "@/components/forms/register-form";
@@ -44,4 +44,3 @@ export default async function RegisterPage({
     </div>
   );
 }
-
