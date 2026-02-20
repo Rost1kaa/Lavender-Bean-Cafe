@@ -91,13 +91,18 @@ export function MenuFilters({
   const currentMax = filters.maxPrice ?? priceBounds.max;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="min-w-0 space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <h2 className="inline-flex items-center gap-2 text-base font-semibold text-zinc-900">
           <SlidersHorizontal className="h-4 w-4 text-violet-600" />
           {copy.title}
         </h2>
-        <Button variant="ghost" size="sm" onClick={onReset}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onReset}
+          className="h-auto max-w-full whitespace-normal px-2 py-1 text-right leading-snug"
+        >
           {copy.reset}
         </Button>
       </div>
