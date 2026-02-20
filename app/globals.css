@@ -1,3 +1,4 @@
+@config "../tailwind.config.ts";
 @import "tailwindcss";
 
 :root {
@@ -12,24 +13,83 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-manrope);
-  --font-serif: var(--font-playfair);
 }
 
 * {
   border-color: #ede9fe;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-manrope), sans-serif;
-}
+@layer base {
+  body {
+    @apply font-sans antialiased;
+    background: var(--background);
+    color: var(--foreground);
+    line-height: 1.68;
+    letter-spacing: 0;
+  }
 
-h1,
-h2,
-h3 {
-  letter-spacing: -0.02em;
+  [lang="en"] {
+    font-family: var(--font-en), system-ui, sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-semibold text-zinc-900;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    margin: 0;
+  }
+
+  h1 {
+    font-size: clamp(2rem, 1.6rem + 1.8vw, 3rem);
+  }
+
+  h2 {
+    font-size: clamp(1.7rem, 1.4rem + 1vw, 2.4rem);
+  }
+
+  h3 {
+    font-size: clamp(1.4rem, 1.25rem + 0.6vw, 1.85rem);
+  }
+
+  h4 {
+    font-size: 1.25rem;
+  }
+
+  h5 {
+    font-size: 1.125rem;
+  }
+
+  h6 {
+    font-size: 1rem;
+  }
+
+  p {
+    margin: 0 0 0.95rem;
+  }
+
+  p:last-child {
+    margin-bottom: 0;
+  }
+
+  button,
+  input,
+  select,
+  textarea,
+  table {
+    font: inherit;
+  }
+
+  [lang="en"] h1,
+  [lang="en"] h2 {
+    font-family: var(--font-display), var(--font-en), Georgia, serif;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
 }
 
 @keyframes fade-up {

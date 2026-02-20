@@ -6,6 +6,9 @@ import {ProductCard} from "@/components/menu/product-card";
 import {Button} from "@/components/ui/button";
 import {Card, CardContent} from "@/components/ui/card";
 
+type FeaturedProduct = Awaited<ReturnType<typeof getFeaturedProducts>>[number];
+type MenuCategory = Awaited<ReturnType<typeof getCategories>>[number];
+
 export default async function HomePage({
   params,
 }: {
@@ -165,7 +168,7 @@ export default async function HomePage({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {featured.map((product) => (
+          {featured.map((product: FeaturedProduct) => (
             <ProductCard
               key={product.id}
               product={product}
@@ -185,10 +188,10 @@ export default async function HomePage({
           <p className="max-w-xl text-zinc-600">{categoriesLead}</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((category, index) => (
+          {categories.map((category: MenuCategory, index: number) => (
             <Link
               key={category.id}
-              href={`/menu?category=${category.slug}`}
+              href={`/menu?categories=${category.slug}`}
               className="group animate-fade-up rounded-2xl border border-violet-200 bg-gradient-to-br from-white to-violet-50 p-5 transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md"
               style={{animationDelay: `${index * 80}ms`}}
             >
@@ -265,4 +268,3 @@ export default async function HomePage({
     </div>
   );
 }
-

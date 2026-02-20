@@ -1,21 +1,25 @@
 import {getTranslations} from "next-intl/server";
-import {getCategories, getProducts} from "@/lib/db/catalog";
-import {MenuCategoryTabs} from "@/components/menu/menu-category-tabs";
-import {ProductCard} from "@/components/menu/product-card";
+import {getCategories, getFilteredProducts, getMenuPriceBounds} from "@/lib/db/catalog";
+import {MenuFiltersClient} from "@/components/menu/menu-filters-client";
+import {parseMenuFiltersFromSearchParams, toUrlSearchParams} from "@/lib/menu-filters";
 
 export const revalidate = 300;
+
+type MenuCategory = Awaited<ReturnType<typeof getCategories>>[number];
 
 export default async function MenuPage({
   params,
   searchParams,
 }: {
   params: Promise<{locale: string}>;
-  searchParams: Promise<{category?: string}>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{locale}, {category}] = await Promise.all([params, searchParams]);
+  const [{locale}, rawSearchParams] = await Promise.all([params, searchParams]);
   const t = await getTranslations();
 
-  const [categories, products] = await Promise.all([getCategories(), getProducts(category)]);
+  const [categories, priceBounds] = await Promise.all([getCategories(), getMenuPriceBounds()]);
+  const filters = parseMenuFiltersFromSearchParams(toUrlSearchParams(rawSearchParams), priceBounds);
+  const result = await getFilteredProducts(filters);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-10 md:px-6">
@@ -24,36 +28,27 @@ export default async function MenuPage({
         <p className="text-zinc-600">{t("menuPage.subtitle")}</p>
       </div>
 
-      <MenuCategoryTabs
+      <MenuFiltersClient
         locale={locale}
-        current={category ?? "all"}
-        categories={categories.map((item) => ({
+        categories={categories.map((item: MenuCategory) => ({
           slug: item.slug,
           name_ka: item.name_ka,
           name_en: item.name_en,
         }))}
+        priceBounds={priceBounds}
+        initialFilters={filters}
+        initialData={{
+          items: result.items.map((item: (typeof result.items)[number]) => ({
+            ...item,
+            price: Number(item.price),
+          })),
+          total: result.total,
+          page: result.page,
+          limit: result.limit,
+          totalPages: result.totalPages,
+          hasMore: result.hasMore,
+        }}
       />
-
-      {products.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-violet-200 p-12 text-center text-zinc-500">
-          {t("menuPage.empty")}
-        </p>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {products.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              locale={locale}
-              labels={{
-                available: t("common.available"),
-                unavailable: t("common.unavailable"),
-              }}
-            />
-          ))}
-        </div>
-      )}
     </div>
   );
 }
-

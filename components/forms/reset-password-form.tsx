@@ -1,18 +1,20 @@
-"use client";
+﻿"use client";
 
 import {useMemo, useState} from "react";
 import {useSearchParams} from "next/navigation";
 import {toast} from "sonner";
 import {Link, useRouter} from "@/i18n/navigation";
-import {clientEnv} from "@/lib/env";
+import {getAuthCopy} from "@/lib/auth/copy";
 import {createSupabaseBrowserClient} from "@/lib/supabase/client";
+import {CaptchaBlock} from "@/components/auth/captcha-block";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 
 const copy = {
   ka: {
-    requestDescription: "შეიყვანე ელფოსტა და გამოგიგზავნით პაროლის აღდგენის ბმულს.",
+    requestDescription:
+      "შეიყვანე ელფოსტა და გამოგიგზავნით პაროლის აღდგენის ბმულს.",
     updateDescription: "შეიყვანე ახალი პაროლი.",
     email: "ელფოსტა",
     password: "ახალი პაროლი",
@@ -20,12 +22,13 @@ const copy = {
     requestSubmit: "ბმულის გაგზავნა",
     updateSubmit: "პაროლის განახლება",
     backToLogin: "შესვლაზე დაბრუნება",
-    successRequest: "აღდგენის ბმული გაგზავნილია ელფოსტაზე.",
+    successRequest: "აღდგენის ბმული წარმატებით გამოგზავნილია.",
     successUpdate: "პაროლი წარმატებით განახლდა.",
     passwordMismatch: "პაროლები ერთმანეთს არ ემთხვევა.",
     passwordTooShort: "პაროლი მინიმუმ 6 სიმბოლო უნდა იყოს.",
     requestLinkAgain: "ახალი ბმულის გაგზავნა",
-    modeUpdateReady: "ბმული დადასტურდა. ახლა შეგიძლია ახალი პაროლი დააყენო.",
+    modeUpdateReady:
+      "ბმული დადასტურდა. ახლა შეგიძლია ახალი პაროლი დააყენო.",
   },
   en: {
     requestDescription: "Enter your email and we will send a password reset link.",
@@ -45,21 +48,45 @@ const copy = {
   },
 } as const;
 
-function localePrefix(locale: "ka" | "en") {
-  return locale === "ka" ? "" : `/${locale}`;
+type ResetPasswordApiSuccess = {
+  ok: true;
+  data: {message: string};
+};
+
+function getApiErrorMessage(payload: unknown, fallback: string) {
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    "error" in payload &&
+    typeof payload.error === "object" &&
+    payload.error !== null &&
+    "message" in payload.error &&
+    typeof payload.error.message === "string"
+  ) {
+    return payload.error.message;
+  }
+
+  return fallback;
 }
 
-function buildResetRedirect(locale: "ka" | "en") {
-  const prefix = localePrefix(locale);
-  const callbackPath = `${prefix}/auth/callback`;
-  const nextPath = `${prefix}/auth/reset-password?mode=update`;
-
-  return `${clientEnv.NEXT_PUBLIC_SITE_URL}${callbackPath}?next=${encodeURIComponent(nextPath)}`;
+function isResetSuccess(payload: unknown): payload is ResetPasswordApiSuccess {
+  return (
+    typeof payload === "object" &&
+    payload !== null &&
+    "ok" in payload &&
+    payload.ok === true &&
+    "data" in payload &&
+    typeof payload.data === "object" &&
+    payload.data !== null &&
+    "message" in payload.data &&
+    typeof payload.data.message === "string"
+  );
 }
 
 export function ResetPasswordForm({locale}: {locale: "ka" | "en"}) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const authCopy = useMemo(() => getAuthCopy(locale), [locale]);
   const t = useMemo(() => copy[locale], [locale]);
   const error = searchParams.get("error");
   const mode = searchParams.get("mode");
@@ -68,28 +95,49 @@ export function ResetPasswordForm({locale}: {locale: "ka" | "en"}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [requestSent, setRequestSent] = useState(false);
+  const [inlineError, setInlineError] = useState<string | null>(null);
 
   async function handleSendResetLink(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setInlineError(null);
+
+    if (!captchaToken) {
+      setInlineError(authCopy.captchaRequired);
+      return;
+    }
+
     setIsLoading(true);
 
     try {
-      const supabase = createSupabaseBrowserClient();
-      const {error: resetError} = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: buildResetRedirect(locale),
+      const response = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          email,
+          locale,
+          captchaToken,
+        }),
       });
 
-      if (resetError) {
-        throw resetError;
+      const payload = (await response.json()) as unknown;
+
+      if (!response.ok) {
+        setInlineError(getApiErrorMessage(payload, authCopy.resetPasswordRequestError));
+        return;
+      }
+
+      if (!isResetSuccess(payload)) {
+        setInlineError(authCopy.resetPasswordRequestError);
+        return;
       }
 
       setRequestSent(true);
-      toast.success(t.successRequest);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Request failed";
-      toast.error(message);
+      toast.success(payload.data.message);
+    } catch {
+      setInlineError(authCopy.resetPasswordRequestError);
     } finally {
       setIsLoading(false);
     }
@@ -130,6 +178,12 @@ export function ResetPasswordForm({locale}: {locale: "ka" | "en"}) {
     <div className="space-y-4">
       {error ? (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
+      ) : null}
+
+      {inlineError ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {inlineError}
+        </div>
       ) : null}
 
       {isUpdateMode ? (
@@ -180,7 +234,19 @@ export function ResetPasswordForm({locale}: {locale: "ka" | "en"}) {
                 required
               />
             </div>
-            <Button type="submit" className="w-full" disabled={isLoading}>
+
+            <CaptchaBlock
+              locale={locale}
+              onTokenChange={(token) => {
+                setCaptchaToken(token);
+                if (token) {
+                  setInlineError(null);
+                }
+              }}
+              errorMessage={inlineError === authCopy.captchaRequired ? authCopy.captchaRequired : null}
+            />
+
+            <Button type="submit" className="w-full" disabled={isLoading || !captchaToken}>
               {requestSent ? t.requestLinkAgain : t.requestSubmit}
             </Button>
           </form>

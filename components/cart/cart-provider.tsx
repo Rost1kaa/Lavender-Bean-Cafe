@@ -8,86 +8,77 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import {
+  CART_STORAGE_KEY,
+  addCartItem,
+  getCartSummary,
+  removeCartItem,
+  type CartLineItem,
+  updateCartItemQty,
+} from "@/lib/cartStore";
 
-export type CartItem = {
-  productId: string;
-  slug: string;
-  title_ka: string;
-  title_en: string;
-  price: number;
-  imageUrl: string;
-  quantity: number;
-};
+export type CartItem = CartLineItem;
 
 type CartContextValue = {
   items: CartItem[];
+  itemCount: number;
+  subtotal: number;
+  deliveryFee: number;
   total: number;
   addItem: (item: Omit<CartItem, "quantity">, quantity?: number) => void;
   removeItem: (productId: string) => void;
+  updateQty: (productId: string, quantity: number) => void;
   setQuantity: (productId: string, quantity: number) => void;
+  clear: () => void;
   clearCart: () => void;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-const STORAGE_KEY = "lavender-bean-cart";
-
 export function CartProvider({children}: {children: ReactNode}) {
   const [items, setItems] = useState<CartItem[]>([]);
 
   useEffect(() => {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(CART_STORAGE_KEY);
     if (!raw) {
       return;
     }
 
     try {
       const parsed = JSON.parse(raw) as CartItem[];
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setItems(parsed);
+      if (Array.isArray(parsed)) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setItems(parsed);
+      }
     } catch {
-      window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(CART_STORAGE_KEY);
     }
   }, []);
 
   useEffect(() => {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
   }, [items]);
 
   const value = useMemo<CartContextValue>(() => {
-    const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const summary = getCartSummary(items);
 
     return {
       items,
-      total,
-      addItem: (item, quantity = 1) => {
-        setItems((prev) => {
-          const existing = prev.find((entry) => entry.productId === item.productId);
-          if (existing) {
-            return prev.map((entry) =>
-              entry.productId === item.productId
-                ? {...entry, quantity: Math.min(20, entry.quantity + quantity)}
-                : entry,
-            );
-          }
-
-          return [...prev, {...item, quantity: Math.min(20, Math.max(1, quantity))}];
-        });
-      },
+      itemCount: summary.itemCount,
+      subtotal: summary.subtotal,
+      deliveryFee: summary.deliveryFee,
+      total: summary.total,
+      addItem: (item, quantity = 1) => setItems((prev) => addCartItem(prev, item, quantity)),
       removeItem: (productId) => {
-        setItems((prev) => prev.filter((item) => item.productId !== productId));
+        setItems((prev) => removeCartItem(prev, productId));
+      },
+      updateQty: (productId, quantity) => {
+        setItems((prev) => updateCartItemQty(prev, productId, quantity));
       },
       setQuantity: (productId, quantity) => {
-        setItems((prev) =>
-          prev
-            .map((item) =>
-              item.productId === productId
-                ? {...item, quantity: Math.min(20, Math.max(1, quantity))}
-                : item,
-            )
-            .filter((item) => item.quantity > 0),
-        );
+        setItems((prev) => updateCartItemQty(prev, productId, quantity));
       },
+      clear: () => setItems([]),
       clearCart: () => setItems([]),
     };
   }, [items]);

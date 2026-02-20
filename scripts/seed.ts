@@ -1,4 +1,4 @@
-import {PrismaClient, Currency} from "@prisma/client";
+import {PrismaClient} from "@prisma/client";
 
 const prisma = new PrismaClient();
 
@@ -21,7 +21,10 @@ async function main() {
   }
 
   const categoryMap = Object.fromEntries(
-    (await prisma.category.findMany()).map((category) => [category.slug, category.id]),
+    (await prisma.category.findMany()).map((category: {slug: string; id: string}) => [
+      category.slug,
+      category.id,
+    ]),
   ) as Record<string, string>;
 
   const image = "https://res.cloudinary.com/demo/image/upload/v1312461204/sample.jpg";
@@ -213,7 +216,7 @@ async function main() {
         categoryId: categoryMap[item.categorySlug],
         imageUrls: [image],
         isAvailable: item.isAvailable,
-        currency: Currency.GEL,
+        currency: "GEL",
       },
       create: {
         title_ka: item.title_ka,
@@ -229,7 +232,7 @@ async function main() {
         slug: item.slug,
         imageUrls: [image],
         isAvailable: item.isAvailable,
-        currency: Currency.GEL,
+        currency: "GEL",
       },
     });
   }

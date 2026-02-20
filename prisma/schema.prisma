@@ -128,3 +128,15 @@ model Message {
 
   @@map("messages")
 }
+
+model AuthAuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  eventType String   @map("event_type")
+  ip        String?
+  emailHash String?  @map("email_hash")
+
+  @@index([createdAt], map: "idx_auth_audit_logs_created_at")
+  @@index([eventType], map: "idx_auth_audit_logs_event_type")
+  @@map("auth_audit_logs")
+}

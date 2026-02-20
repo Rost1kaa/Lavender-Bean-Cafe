@@ -2,7 +2,9 @@ import {ShieldCheck, UserRound} from "lucide-react";
 import {getTranslations} from "next-intl/server";
 import {Link} from "@/i18n/navigation";
 import {getCurrentProfile} from "@/lib/auth";
-import {CartDialog} from "@/components/cart/cart-dialog";
+import {CartDrawer} from "@/components/cart/cart-drawer";
+import {NavbarLinks} from "@/components/layout/navbar-links";
+import {MobileDrawer} from "@/components/layout/mobile-drawer";
 import {Button} from "@/components/ui/button";
 import {LanguageSwitcher} from "@/components/layout/language-switcher";
 import {LogoutButton} from "@/components/layout/logout-button";
@@ -18,26 +20,18 @@ export async function Navbar() {
           {t("common.brand")}
         </Link>
 
-        <nav className="flex items-center gap-1 md:gap-2">
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/">{t("nav.home")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/menu">{t("nav.menu")}</Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/contact">{t("nav.contact")}</Link>
-          </Button>
+        <nav className="hidden lg:block">
+          <NavbarLinks />
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="hidden items-center gap-2 lg:flex">
           <LanguageSwitcher />
-          <CartDialog />
+          <CartDrawer />
 
           {session?.user ? (
             <>
               <Button asChild variant="outline" size="icon" aria-label={t("common.account")}>
-                <Link href="/account/profile" title={t("common.account")}>
+                <Link href="/account" title={t("common.account")}>
                   <UserRound className="h-4 w-4" />
                 </Link>
               </Button>
@@ -60,6 +54,13 @@ export async function Navbar() {
               </Button>
             </>
           )}
+        </div>
+
+        <div className="lg:hidden">
+          <MobileDrawer
+            isAuthenticated={Boolean(session?.user)}
+            isAdmin={session?.profile?.role === "admin"}
+          />
         </div>
       </div>
     </header>

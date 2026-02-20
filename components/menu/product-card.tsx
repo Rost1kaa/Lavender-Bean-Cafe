@@ -1,12 +1,29 @@
 import Image from "next/image";
-import type {Category, Product} from "@prisma/client";
 import {Link} from "@/i18n/navigation";
 import {formatPrice} from "@/lib/utils";
 import {AddToCartButton} from "@/components/cart/add-to-cart-button";
 import {Badge} from "@/components/ui/badge";
 import {Card, CardContent, CardFooter, CardHeader, CardTitle} from "@/components/ui/card";
 
-type ProductWithCategory = Product & {category: Category};
+type ProductWithCategory = {
+  id: string;
+  title_ka: string;
+  title_en: string;
+  description_ka: string;
+  description_en: string;
+  price: number | string | {toString: () => string};
+  slug: string;
+  imageUrls: string[];
+  isAvailable: boolean;
+  category: {
+    id: string;
+    name_ka: string;
+    name_en: string;
+    slug: string;
+    sortOrder: number;
+    createdAt: Date | string;
+  };
+};
 
 export function ProductCard({
   product,

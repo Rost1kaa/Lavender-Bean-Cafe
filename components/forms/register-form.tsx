@@ -1,14 +1,16 @@
-"use client";
+﻿"use client";
 
 import {zodResolver} from "@hookform/resolvers/zod";
-import {useLocale} from "next-intl";
-import {useForm} from "react-hook-form";
+import {useLocale, useTranslations} from "next-intl";
+import {useMemo, useState} from "react";
+import {useForm, useWatch} from "react-hook-form";
 import {z} from "zod";
-import {useTranslations} from "next-intl";
 import {useRouter} from "@/i18n/navigation";
 import {toast} from "sonner";
-import {clientEnv} from "@/lib/env";
-import {createSupabaseBrowserClient} from "@/lib/supabase/client";
+import {getAuthCopy, resolveAuthLocale} from "@/lib/auth/copy";
+import {evaluatePasswordStrength} from "@/lib/auth/password-strength";
+import {CaptchaBlock} from "@/components/auth/captcha-block";
+import {PasswordStrength} from "@/components/auth/password-strength";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
@@ -16,17 +18,60 @@ import {Label} from "@/components/ui/label";
 const registerSchema = z.object({
   fullName: z.string().min(2),
   email: z.string().email(),
-  password: z.string().min(6),
+  password: z.string().min(8),
 });
+const emailValidationSchema = z.string().email();
 
 type RegisterInput = z.infer<typeof registerSchema>;
 
+type RegisterSuccessPayload = {
+  ok: true;
+  data: {
+    needsEmailConfirmation: boolean;
+    message?: string;
+  };
+};
+
+function getApiErrorMessage(payload: unknown, fallback: string) {
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    "error" in payload &&
+    typeof payload.error === "object" &&
+    payload.error !== null &&
+    "message" in payload.error &&
+    typeof payload.error.message === "string"
+  ) {
+    return payload.error.message;
+  }
+
+  return fallback;
+}
+
+function isRegisterSuccessPayload(payload: unknown): payload is RegisterSuccessPayload {
+  return (
+    typeof payload === "object" &&
+    payload !== null &&
+    "ok" in payload &&
+    payload.ok === true &&
+    "data" in payload &&
+    typeof payload.data === "object" &&
+    payload.data !== null &&
+    "needsEmailConfirmation" in payload.data &&
+    typeof payload.data.needsEmailConfirmation === "boolean"
+  );
+}
+
 export function RegisterForm() {
   const t = useTranslations();
-  const locale = useLocale() as "ka" | "en";
+  const locale = resolveAuthLocale(useLocale());
+  const copy = useMemo(() => getAuthCopy(locale), [locale]);
   const router = useRouter();
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     formState: {errors, isSubmitting},
   } = useForm<RegisterInput>({
@@ -38,56 +83,84 @@ export function RegisterForm() {
     },
   });
 
-  function localePrefix() {
-    return locale === "ka" ? "" : `/${locale}`;
-  }
+  const passwordValue = useWatch({
+    control,
+    name: "password",
+  });
+  const emailValue = useWatch({
+    control,
+    name: "email",
+  });
+
+  const passwordResult = useMemo(
+    () => evaluatePasswordStrength(passwordValue ?? ""),
+    [passwordValue],
+  );
+  const isEmailValid = useMemo(
+    () => emailValidationSchema.safeParse(emailValue ?? "").success,
+    [emailValue],
+  );
+  const canSubmit =
+    passwordResult.isValid && isEmailValid && Boolean(captchaToken) && !isSubmitting;
 
   return (
     <form
       className="space-y-4"
       onSubmit={handleSubmit(async (values) => {
-        const supabase = createSupabaseBrowserClient();
-        const prefix = localePrefix();
-        const callbackPath = `${prefix}/auth/callback`;
-        const nextPath = `${prefix}/account/profile`;
-        const emailRedirectTo = `${clientEnv.NEXT_PUBLIC_SITE_URL}${callbackPath}?next=${encodeURIComponent(nextPath)}`;
-
-        const {data, error} = await supabase.auth.signUp({
-          email: values.email,
-          password: values.password,
-          options: {
-            data: {
-              full_name: values.fullName,
-            },
-            emailRedirectTo,
-          },
-        });
-
-        if (error) {
-          toast.error(error.message);
+        setErrorMessage(null);
+        if (!passwordResult.isValid) {
+          setErrorMessage(copy.passwordRequirementsNotMet);
           return;
         }
 
-        if (data.user && data.session) {
-          await fetch("/api/auth/bootstrap", {
+        if (!captchaToken) {
+          setErrorMessage(copy.captchaRequired);
+          return;
+        }
+
+        try {
+          const response = await fetch("/api/auth/register", {
             method: "POST",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({fullName: values.fullName, email: values.email}),
+            body: JSON.stringify({
+              ...values,
+              locale,
+              captchaToken,
+            }),
           });
+
+          const payload = (await response.json()) as unknown;
+
+          if (!response.ok) {
+            setErrorMessage(getApiErrorMessage(payload, copy.registerUnexpectedError));
+            return;
+          }
+
+          if (!isRegisterSuccessPayload(payload)) {
+            setErrorMessage(copy.registerUnexpectedError);
+            return;
+          }
+
+          if (payload.data.needsEmailConfirmation) {
+            toast.success(payload.data.message ?? copy.registerEmailConfirmationSent);
+            router.push("/auth/login");
+            return;
+          }
+
           toast.success(t("auth.registerSuccess"));
           router.push("/account/profile");
           router.refresh();
-          return;
+        } catch {
+          setErrorMessage(copy.registerUnexpectedError);
         }
-
-        toast.success(
-          locale === "ka"
-            ? "ელფოსტაზე გამოგზავნილი ბმულით დაადასტურე ანგარიში."
-            : "Please check your email to confirm your account.",
-        );
-        router.push("/auth/login");
       })}
     >
+      {errorMessage ? (
+        <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          {errorMessage}
+        </p>
+      ) : null}
+
       <div className="space-y-2">
         <Label htmlFor="fullName">{t("auth.fullName")}</Label>
         <Input id="fullName" {...register("fullName")} />
@@ -106,7 +179,20 @@ export function RegisterForm() {
         {errors.password ? <p className="text-sm text-red-600">{errors.password.message}</p> : null}
       </div>
 
-      <Button type="submit" disabled={isSubmitting} className="w-full">
+      <PasswordStrength password={passwordValue ?? ""} locale={locale} />
+
+      <CaptchaBlock
+        locale={locale}
+        onTokenChange={(token) => {
+          setCaptchaToken(token);
+          if (token) {
+            setErrorMessage(null);
+          }
+        }}
+        errorMessage={errorMessage === copy.captchaRequired ? copy.captchaRequired : null}
+      />
+
+      <Button type="submit" disabled={!canSubmit} className="w-full rounded-xl">
         {t("auth.registerSubmit")}
       </Button>
     </form>

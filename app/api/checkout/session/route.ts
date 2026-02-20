@@ -1,5 +1,4 @@
 import {NextResponse} from "next/server";
-import {Currency} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
 import {stripe} from "@/lib/stripe";
 import {env} from "@/lib/env";
@@ -33,7 +32,7 @@ export async function POST(request: Request) {
     return NextResponse.json({error: "Some products are unavailable"}, {status: 400});
   }
 
-  const total = products.reduce((sum, product) => {
+  const total = products.reduce((sum: number, product: (typeof products)[number]) => {
     const quantity = quantityByProductId.get(product.id) ?? 1;
     return sum + Number(product.price) * quantity;
   }, 0);
@@ -43,9 +42,9 @@ export async function POST(request: Request) {
       userId: auth.user.id,
       status: "pending",
       totalAmount: total,
-      currency: Currency.GEL,
+      currency: "GEL",
       items: {
-        create: products.map((product) => ({
+        create: products.map((product: (typeof products)[number]) => ({
           productId: product.id,
           quantity: quantityByProductId.get(product.id) ?? 1,
           titleSnapshot_ka: product.title_ka,
@@ -69,7 +68,7 @@ export async function POST(request: Request) {
       orderId: order.id,
       userId: auth.user.id,
     },
-    line_items: products.map((product) => ({
+    line_items: products.map((product: (typeof products)[number]) => ({
       quantity: quantityByProductId.get(product.id) ?? 1,
       price_data: {
         currency: "gel",

@@ -55,7 +55,7 @@ export default async function OrderDetailsPage({
           </div>
 
           <div className="space-y-2">
-            {order.items.map((item) => (
+            {order.items.map((item: (typeof order.items)[number]) => (
               <div key={item.id} className="flex items-center justify-between rounded-lg border border-violet-100 p-3">
                 <div>
                   <p className="font-medium">
@@ -74,4 +74,3 @@ export default async function OrderDetailsPage({
     </div>
   );
 }
-

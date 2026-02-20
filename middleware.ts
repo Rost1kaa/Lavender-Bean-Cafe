@@ -29,6 +29,10 @@ function withLocale(locale: string, path: string) {
 }
 
 export async function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname === "/auth/callback") {
+    return NextResponse.next();
+  }
+
   const response = handleI18nRouting(request);
   const {pathname, locale} = getPathDetails(request.nextUrl.pathname);
 

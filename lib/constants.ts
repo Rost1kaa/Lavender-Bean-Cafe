@@ -1,4 +1,4 @@
-import type {OrderStatus} from "@prisma/client";
+export type OrderStatus = "pending" | "paid" | "preparing" | "delivered" | "cancelled";
 
 export const orderStatuses: OrderStatus[] = [
   "pending",

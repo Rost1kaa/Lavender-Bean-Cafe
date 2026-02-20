@@ -25,14 +25,17 @@ export default async function LocaleLayout({
 
   setRequestLocale(locale);
   const messages = await getMessages();
+  const localeFontClass = locale === "en" ? "font-en" : "font-sans";
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
       <AppProviders>
-        <div className="flex min-h-screen flex-col bg-gradient-to-b from-violet-50/20 via-white to-white">
-          <Navbar />
-          <main className="flex-1">{children}</main>
-          <Footer />
+        <div lang={locale} className={localeFontClass}>
+          <div className="flex min-h-screen flex-col bg-gradient-to-b from-violet-50/20 via-white to-white">
+            <Navbar />
+            <main className="flex-1">{children}</main>
+            <Footer />
+          </div>
         </div>
       </AppProviders>
     </NextIntlClientProvider>
