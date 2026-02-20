@@ -1,6 +1,7 @@
 import {cache} from "react";
 import {type Prisma} from "@prisma/client";
 import {prisma} from "@/lib/prisma";
+import {withPrismaReadRetry} from "@/lib/prisma-retry";
 import {
   ALLERGEN_OPTIONS,
   type MenuFilterState,
@@ -9,41 +10,49 @@ import {
 } from "@/lib/menu-filters";
 
 export const getCategories = cache(async () => {
-  return prisma.category.findMany({
-    orderBy: [{sortOrder: "asc"}, {createdAt: "asc"}],
-  });
+  return withPrismaReadRetry(() =>
+    prisma.category.findMany({
+      orderBy: [{sortOrder: "asc"}, {createdAt: "asc"}],
+    }),
+  );
 });
 
 export const getProducts = cache(async (categorySlug?: string) => {
-  return prisma.product.findMany({
-    where: {
-      ...(categorySlug ? {category: {slug: categorySlug}} : {}),
-    },
-    include: {
-      category: true,
-    },
-    orderBy: {createdAt: "desc"},
-  });
+  return withPrismaReadRetry(() =>
+    prisma.product.findMany({
+      where: {
+        ...(categorySlug ? {category: {slug: categorySlug}} : {}),
+      },
+      include: {
+        category: true,
+      },
+      orderBy: {createdAt: "desc"},
+    }),
+  );
 });
 
 export const getFeaturedProducts = cache(async () => {
-  return prisma.product.findMany({
-    where: {
-      isAvailable: true,
-    },
-    include: {
-      category: true,
-    },
-    take: 6,
-    orderBy: {updatedAt: "desc"},
-  });
+  return withPrismaReadRetry(() =>
+    prisma.product.findMany({
+      where: {
+        isAvailable: true,
+      },
+      include: {
+        category: true,
+      },
+      take: 6,
+      orderBy: {updatedAt: "desc"},
+    }),
+  );
 });
 
 export const getProductBySlug = cache(async (slug: string) => {
-  return prisma.product.findUnique({
-    where: {slug},
-    include: {category: true},
-  });
+  return withPrismaReadRetry(() =>
+    prisma.product.findUnique({
+      where: {slug},
+      include: {category: true},
+    }),
+  );
 });
 
 function getMenuOrderBy(sort: MenuSortOption): Prisma.ProductOrderByWithRelationInput[] {
@@ -126,14 +135,16 @@ export async function getFilteredProducts(filters: MenuFilterState) {
   const where = buildMenuWhere(filters);
   const orderBy = getMenuOrderBy(filters.sort);
 
-  const items = await prisma.product.findMany({
-    where,
-    include: {category: true},
-    orderBy,
-    skip: (filters.page - 1) * filters.limit,
-    take: filters.limit,
-  });
-  const total = await prisma.product.count({where});
+  const items = await withPrismaReadRetry(() =>
+    prisma.product.findMany({
+      where,
+      include: {category: true},
+      orderBy,
+      skip: (filters.page - 1) * filters.limit,
+      take: filters.limit,
+    }),
+  );
+  const total = await withPrismaReadRetry(() => prisma.product.count({where}));
 
   const totalPages = total === 0 ? 0 : Math.ceil(total / filters.limit);
 
@@ -148,10 +159,12 @@ export async function getFilteredProducts(filters: MenuFilterState) {
 }
 
 export const getMenuPriceBounds = cache(async (): Promise<MenuPriceBounds> => {
-  const aggregate = await prisma.product.aggregate({
-    _min: {price: true},
-    _max: {price: true},
-  });
+  const aggregate = await withPrismaReadRetry(() =>
+    prisma.product.aggregate({
+      _min: {price: true},
+      _max: {price: true},
+    }),
+  );
 
   if (!aggregate._min.price || !aggregate._max.price) {
     return {min: 0, max: 100};

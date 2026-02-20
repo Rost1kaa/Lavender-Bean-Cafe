@@ -16,7 +16,8 @@ export default async function HomePage({
 }) {
   const {locale} = await params;
   const t = await getTranslations();
-  const [featured, categories] = await Promise.all([getFeaturedProducts(), getCategories()]);
+  const featured = await getFeaturedProducts();
+  const categories = await getCategories();
   const heroPill =
     locale === "ka" ? "თბილისის ყოველდღიური ყავის რიტუალი" : "Tbilisi's daily coffee ritual";
   const cafePanelTitle = locale === "ka" ? "კაფე დღეს" : "Cafe today";
@@ -100,7 +101,7 @@ export default async function HomePage({
           <p className="mt-4 max-w-2xl text-lg text-zinc-600">{t("home.heroSubtitle")}</p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Button asChild size="lg">
-              <Link href="/menu">{t("home.ctaMenu")}</Link>
+              <Link href="/menu" prefetch={false}>{t("home.ctaMenu")}</Link>
             </Button>
             <Button asChild variant="outline" size="lg">
               <Link href="/checkout" className="gap-2">
@@ -163,7 +164,7 @@ export default async function HomePage({
             <p className="max-w-xl text-zinc-600">{featuredLead}</p>
           </div>
           <Button variant="ghost" asChild>
-            <Link href="/menu">{t("common.menu")}</Link>
+            <Link href="/menu" prefetch={false}>{t("common.menu")}</Link>
           </Button>
         </div>
 
@@ -192,6 +193,7 @@ export default async function HomePage({
             <Link
               key={category.id}
               href={`/menu?categories=${category.slug}`}
+              prefetch={false}
               className="group animate-fade-up rounded-2xl border border-violet-200 bg-gradient-to-br from-white to-violet-50 p-5 transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md"
               style={{animationDelay: `${index * 80}ms`}}
             >

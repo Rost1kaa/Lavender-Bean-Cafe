@@ -1,5 +1,6 @@
 import {redirect} from "next/navigation";
 import {prisma} from "@/lib/prisma";
+import {withPrismaReadRetry} from "@/lib/prisma-retry";
 import {createSupabaseServerClient} from "@/lib/supabase/server";
 import {routing, type AppLocale} from "@/i18n/routing";
 
@@ -29,9 +30,11 @@ export async function getCurrentProfile() {
     return null;
   }
 
-  const profile = await prisma.profile.findUnique({
-    where: {id: user.id},
-  });
+  const profile = await withPrismaReadRetry(() =>
+    prisma.profile.findUnique({
+      where: {id: user.id},
+    }),
+  );
 
   return {user, profile};
 }
@@ -69,10 +72,12 @@ export async function requireUser(locale: string) {
 export async function requireAdmin(locale: string) {
   const user = await requireUser(locale);
 
-  const profile = await prisma.profile.findUnique({
-    where: {id: user.id},
-    select: {role: true},
-  });
+  const profile = await withPrismaReadRetry(() =>
+    prisma.profile.findUnique({
+      where: {id: user.id},
+      select: {role: true},
+    }),
+  );
 
   if (profile?.role !== "admin") {
     redirect(`${localePrefix(locale)}/account`);

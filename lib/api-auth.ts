@@ -1,5 +1,6 @@
 import {NextResponse} from "next/server";
 import {prisma} from "@/lib/prisma";
+import {withPrismaReadRetry} from "@/lib/prisma-retry";
 import {createSupabaseServerClient} from "@/lib/supabase/server";
 import {ensureProfileForUser} from "@/lib/auth";
 
@@ -32,10 +33,12 @@ export async function requireApiAdmin() {
     return {error: auth.error, user: null};
   }
 
-  const profile = await prisma.profile.findUnique({
-    where: {id: auth.user.id},
-    select: {role: true},
-  });
+  const profile = await withPrismaReadRetry(() =>
+    prisma.profile.findUnique({
+      where: {id: auth.user.id},
+      select: {role: true},
+    }),
+  );
 
   if (profile?.role !== "admin") {
     return {
