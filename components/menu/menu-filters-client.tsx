@@ -1,7 +1,7 @@
 "use client";
 
 import {Filter} from "lucide-react";
-import {usePathname, useRouter, useSearchParams} from "next/navigation";
+import {usePathname} from "next/navigation";
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {Button} from "@/components/ui/button";
 import {
@@ -92,21 +92,14 @@ export function MenuFiltersClient({
   initialFilters,
 }: MenuFiltersClientProps) {
   const copy = getCopy(locale);
-  const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
 
   const [data, setData] = useState<MenuData>(initialData);
+  const [filterState, setFilterState] = useState<MenuFilterState>(initialFilters);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [searchValue, setSearchValue] = useState(initialFilters.q);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-
-  const filterState = useMemo(
-    () =>
-      parseMenuFiltersFromSearchParams(new URLSearchParams(searchParams.toString()), priceBounds),
-    [searchParams, priceBounds],
-  );
 
   const queryString = useMemo(
     () => buildMenuSearchParams(filterState, priceBounds).toString(),
@@ -118,9 +111,9 @@ export function MenuFiltersClient({
       const nextParams = buildMenuSearchParams(nextFilters, priceBounds);
       const nextQuery = nextParams.toString();
       const href = nextQuery ? `${pathname}?${nextQuery}` : pathname;
-      router.replace(href, {scroll: false});
+      window.history.replaceState(null, "", href);
     },
-    [pathname, priceBounds, router],
+    [pathname, priceBounds],
   );
 
   const handleFiltersChange = useCallback(
@@ -137,6 +130,7 @@ export function MenuFiltersClient({
         page: shouldResetPage ? 1 : (next.page ?? filterState.page),
       };
 
+      setFilterState(nextFilters);
       updateUrl(nextFilters);
     },
     [filterState, updateUrl],
@@ -159,41 +153,57 @@ export function MenuFiltersClient({
   }, [filterState.q, handleFiltersChange, searchValue]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const run = async () => {
-      setIsLoading(true);
-      setErrorMessage(null);
-      try {
-        const endpoint = queryString ? `/api/products?${queryString}` : "/api/products";
-        const response = await fetch(endpoint, {
-          method: "GET",
-          cache: "no-store",
-          signal: controller.signal,
-        });
-
-        if (!response.ok) {
-          throw new Error("request_failed");
-        }
-
-        const payload = (await response.json()) as MenuData;
-        setData(payload);
-      } catch (error) {
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        console.error(error);
-        setErrorMessage(copy.loadingError);
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      }
+    const onPopState = () => {
+      const fromUrl = parseMenuFiltersFromSearchParams(
+        new URLSearchParams(window.location.search),
+        priceBounds,
+      );
+      setFilterState(fromUrl);
     };
 
-    run();
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [priceBounds]);
 
-    return () => controller.abort();
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      void (async () => {
+        setIsLoading(true);
+        setErrorMessage(null);
+        try {
+          const endpoint = queryString ? `/api/products?${queryString}` : "/api/products";
+          const response = await fetch(endpoint, {
+            method: "GET",
+            cache: "no-store",
+            signal: controller.signal,
+          });
+
+          if (!response.ok) {
+            throw new Error("request_failed");
+          }
+
+          const payload = (await response.json()) as MenuData;
+          setData(payload);
+        } catch (error) {
+          if (controller.signal.aborted) {
+            return;
+          }
+
+          console.error(error);
+          setErrorMessage(copy.loadingError);
+        } finally {
+          if (!controller.signal.aborted) {
+            setIsLoading(false);
+          }
+        }
+      })();
+    }, 180);
+
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, [copy.loadingError, queryString]);
 
   return (
@@ -209,7 +219,7 @@ export function MenuFiltersClient({
           onFiltersChange={handleFiltersChange}
           onReset={() => {
             setSearchValue("");
-            updateUrl({
+            const resetFilters: MenuFilterState = {
               q: "",
               categories: [],
               minPrice: null,
@@ -219,7 +229,9 @@ export function MenuFiltersClient({
               sort: "newest",
               page: 1,
               limit: filterState.limit,
-            });
+            };
+            setFilterState(resetFilters);
+            updateUrl(resetFilters);
           }}
         />
       </aside>
@@ -250,7 +262,7 @@ export function MenuFiltersClient({
                 onFiltersChange={handleFiltersChange}
                 onReset={() => {
                   setSearchValue("");
-                  updateUrl({
+                  const resetFilters: MenuFilterState = {
                     q: "",
                     categories: [],
                     minPrice: null,
@@ -260,7 +272,9 @@ export function MenuFiltersClient({
                     sort: "newest",
                     page: 1,
                     limit: filterState.limit,
-                  });
+                  };
+                  setFilterState(resetFilters);
+                  updateUrl(resetFilters);
                 }}
               />
             </SheetContent>

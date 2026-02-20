@@ -1,5 +1,5 @@
 import {NextResponse} from "next/server";
-import {getFilteredProducts, getMenuPriceBounds} from "@/lib/db/catalog";
+import {getFilteredProducts} from "@/lib/db/catalog";
 import {parseMenuFiltersFromSearchParams} from "@/lib/menu-filters";
 
 export const dynamic = "force-dynamic";
@@ -7,8 +7,7 @@ export const revalidate = 0;
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const priceBounds = await getMenuPriceBounds();
-  const filters = parseMenuFiltersFromSearchParams(url.searchParams, priceBounds);
+  const filters = parseMenuFiltersFromSearchParams(url.searchParams);
   const result = await getFilteredProducts(filters);
 
   return NextResponse.json({

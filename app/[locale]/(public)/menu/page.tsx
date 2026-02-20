@@ -3,8 +3,7 @@ import {getCategories, getFilteredProducts, getMenuPriceBounds} from "@/lib/db/c
 import {MenuFiltersClient} from "@/components/menu/menu-filters-client";
 import {parseMenuFiltersFromSearchParams, toUrlSearchParams} from "@/lib/menu-filters";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 300;
 
 type MenuCategory = Awaited<ReturnType<typeof getCategories>>[number];
 
@@ -18,7 +17,8 @@ export default async function MenuPage({
   const [{locale}, rawSearchParams] = await Promise.all([params, searchParams]);
   const t = await getTranslations();
 
-  const [categories, priceBounds] = await Promise.all([getCategories(), getMenuPriceBounds()]);
+  const categories = await getCategories();
+  const priceBounds = await getMenuPriceBounds();
   const filters = parseMenuFiltersFromSearchParams(toUrlSearchParams(rawSearchParams), priceBounds);
   const result = await getFilteredProducts(filters);
 

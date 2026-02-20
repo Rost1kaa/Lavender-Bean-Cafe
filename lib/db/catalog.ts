@@ -126,16 +126,14 @@ export async function getFilteredProducts(filters: MenuFilterState) {
   const where = buildMenuWhere(filters);
   const orderBy = getMenuOrderBy(filters.sort);
 
-  const [items, total] = await Promise.all([
-    prisma.product.findMany({
-      where,
-      include: {category: true},
-      orderBy,
-      skip: (filters.page - 1) * filters.limit,
-      take: filters.limit,
-    }),
-    prisma.product.count({where}),
-  ]);
+  const items = await prisma.product.findMany({
+    where,
+    include: {category: true},
+    orderBy,
+    skip: (filters.page - 1) * filters.limit,
+    take: filters.limit,
+  });
+  const total = await prisma.product.count({where});
 
   const totalPages = total === 0 ? 0 : Math.ceil(total / filters.limit);
 
