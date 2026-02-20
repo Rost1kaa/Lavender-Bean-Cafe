@@ -3,7 +3,8 @@ import {getCategories, getFilteredProducts, getMenuPriceBounds} from "@/lib/db/c
 import {MenuFiltersClient} from "@/components/menu/menu-filters-client";
 import {parseMenuFiltersFromSearchParams, toUrlSearchParams} from "@/lib/menu-filters";
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 type MenuCategory = Awaited<ReturnType<typeof getCategories>>[number];
 

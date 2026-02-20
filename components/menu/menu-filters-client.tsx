@@ -2,7 +2,7 @@
 
 import {Filter} from "lucide-react";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
-import {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {useCallback, useEffect, useMemo, useState} from "react";
 import {Button} from "@/components/ui/button";
 import {
   Sheet,
@@ -102,8 +102,6 @@ export function MenuFiltersClient({
   const [searchValue, setSearchValue] = useState(initialFilters.q);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
-  const mountedRef = useRef(false);
-
   const filterState = useMemo(
     () =>
       parseMenuFiltersFromSearchParams(new URLSearchParams(searchParams.toString()), priceBounds),
@@ -161,11 +159,6 @@ export function MenuFiltersClient({
   }, [filterState.q, handleFiltersChange, searchValue]);
 
   useEffect(() => {
-    if (!mountedRef.current) {
-      mountedRef.current = true;
-      return;
-    }
-
     const controller = new AbortController();
     const run = async () => {
       setIsLoading(true);
@@ -174,6 +167,7 @@ export function MenuFiltersClient({
         const endpoint = queryString ? `/api/products?${queryString}` : "/api/products";
         const response = await fetch(endpoint, {
           method: "GET",
+          cache: "no-store",
           signal: controller.signal,
         });
 
