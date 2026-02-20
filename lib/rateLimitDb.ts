@@ -86,42 +86,53 @@ async function consumeKeyAttempt(
   now: Date,
   policy: RateLimitPolicy,
 ) {
-  const existing = await tx.authRateLimit.findUnique({
-    where: {limitKey: key},
-  });
+  await tx.$executeRaw`
+    INSERT INTO public.auth_rate_limits ("key", count, first_attempt_at, blocked_until, updated_at)
+    VALUES (${key}, 0, ${now}, NULL, ${now})
+    ON CONFLICT ("key") DO NOTHING
+  `;
+
+  const existingRows = await tx.$queryRaw<
+    Array<{
+      count: number;
+      first_attempt_at: Date;
+      blocked_until: Date | null;
+    }>
+  >`
+    SELECT count, first_attempt_at, blocked_until
+    FROM public.auth_rate_limits
+    WHERE "key" = ${key}
+    FOR UPDATE
+  `;
+
+  const existing = existingRows[0];
 
   if (!existing) {
-    await tx.authRateLimit.create({
-      data: {
-        limitKey: key,
-        count: 1,
-        firstAttemptAt: now,
-        blockedUntil: null,
-      },
-    });
-
-    return {blocked: false, retryAfterSeconds: 0};
-  }
-
-  if (existing.blockedUntil && existing.blockedUntil > now) {
     return {
       blocked: true,
-      retryAfterSeconds: secondsUntil(existing.blockedUntil, now),
+      retryAfterSeconds: 60,
+    };
+  }
+
+  if (existing.blocked_until && existing.blocked_until > now) {
+    return {
+      blocked: true,
+      retryAfterSeconds: secondsUntil(existing.blocked_until, now),
     };
   }
 
   const windowExpired =
-    now.getTime() - existing.firstAttemptAt.getTime() > policy.windowMs;
+    now.getTime() - existing.first_attempt_at.getTime() > policy.windowMs;
 
   if (windowExpired) {
-    await tx.authRateLimit.update({
-      where: {limitKey: key},
-      data: {
-        count: 1,
-        firstAttemptAt: now,
-        blockedUntil: null,
-      },
-    });
+    await tx.$executeRaw`
+      UPDATE public.auth_rate_limits
+      SET count = 1,
+          first_attempt_at = ${now},
+          blocked_until = NULL,
+          updated_at = ${now}
+      WHERE "key" = ${key}
+    `;
 
     return {blocked: false, retryAfterSeconds: 0};
   }
@@ -130,13 +141,13 @@ async function consumeKeyAttempt(
   if (nextCount > policy.maxAttempts) {
     const blockedUntil = new Date(now.getTime() + policy.blockDurationMs);
 
-    await tx.authRateLimit.update({
-      where: {limitKey: key},
-      data: {
-        count: nextCount,
-        blockedUntil,
-      },
-    });
+    await tx.$executeRaw`
+      UPDATE public.auth_rate_limits
+      SET count = ${nextCount},
+          blocked_until = ${blockedUntil},
+          updated_at = ${now}
+      WHERE "key" = ${key}
+    `;
 
     return {
       blocked: true,
@@ -144,13 +155,13 @@ async function consumeKeyAttempt(
     };
   }
 
-  await tx.authRateLimit.update({
-    where: {limitKey: key},
-    data: {
-      count: nextCount,
-      blockedUntil: null,
-    },
-  });
+  await tx.$executeRaw`
+    UPDATE public.auth_rate_limits
+    SET count = ${nextCount},
+        blocked_until = NULL,
+        updated_at = ${now}
+    WHERE "key" = ${key}
+  `;
 
   return {blocked: false, retryAfterSeconds: 0};
 }
@@ -164,33 +175,27 @@ export async function consumeRateLimitAttempt({
     return {allowed: true, retryAfterSeconds: 0};
   }
 
-  return prisma.$transaction(
-    async (tx) => {
-      const now = new Date();
-      let retryAfterSeconds = 0;
+  return prisma.$transaction(async (tx) => {
+    const now = new Date();
+    let retryAfterSeconds = 0;
 
-      for (const key of normalizedKeys) {
-        const decision = await consumeKeyAttempt(tx, key, now, policy);
-        if (decision.blocked) {
-          retryAfterSeconds = Math.max(retryAfterSeconds, decision.retryAfterSeconds);
-        }
+    for (const key of normalizedKeys) {
+      const decision = await consumeKeyAttempt(tx, key, now, policy);
+      if (decision.blocked) {
+        retryAfterSeconds = Math.max(retryAfterSeconds, decision.retryAfterSeconds);
       }
+    }
 
-      if (retryAfterSeconds > 0) {
-        return {
-          allowed: false,
-          retryAfterSeconds,
-        };
-      }
-
+    if (retryAfterSeconds > 0) {
       return {
-        allowed: true,
-        retryAfterSeconds: 0,
+        allowed: false,
+        retryAfterSeconds,
       };
-    },
-    {
-      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-    },
-  );
-}
+    }
 
+    return {
+      allowed: true,
+      retryAfterSeconds: 0,
+    };
+  });
+}
