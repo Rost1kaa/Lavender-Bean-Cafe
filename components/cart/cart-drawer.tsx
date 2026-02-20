@@ -1,5 +1,6 @@
 "use client";
 
+import {useEffect, useState} from "react";
 import Image from "next/image";
 import {Minus, Plus, ShoppingBag, Trash2} from "lucide-react";
 import {useLocale} from "next-intl";
@@ -55,9 +56,19 @@ export function CartDrawer() {
   const locale = useLocale();
   const copy = getCopy(locale);
   const {items, itemCount, subtotal, deliveryFee, total, removeItem, updateQty, clear} = useCart();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const handleOpen = () => setOpen(true);
+    window.addEventListener("cart:open", handleOpen);
+
+    return () => {
+      window.removeEventListener("cart:open", handleOpen);
+    };
+  }, []);
 
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button variant="outline" size="icon" className="relative" aria-label={copy.open} title={copy.open}>
           <ShoppingBag className="h-4 w-4" />

@@ -55,6 +55,28 @@ export const getProductBySlug = cache(async (slug: string) => {
   );
 });
 
+export async function getRelatedProductsByCategory(
+  categoryId: string,
+  excludeProductId: string,
+  limit = 3,
+) {
+  return withPrismaReadRetry(() =>
+    prisma.product.findMany({
+      where: {
+        categoryId,
+        id: {
+          not: excludeProductId,
+        },
+      },
+      include: {
+        category: true,
+      },
+      orderBy: [{updatedAt: "desc"}, {createdAt: "desc"}],
+      take: limit,
+    }),
+  );
+}
+
 function getMenuOrderBy(sort: MenuSortOption): Prisma.ProductOrderByWithRelationInput[] {
   switch (sort) {
     case "price_low_high":
